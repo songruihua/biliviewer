@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>BiliViewer · B站频道更新看板</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='17' fill='%23fb7299'/%3E%3Cpolygon points='24,18 48,32 24,46' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot">▶</span>
+      <span class="brand-name">BiliViewer</span>
+      <span id="summaryPill" class="summary-pill">加载中...</span>
+    </div>
+
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="搜索视频标题、UP主、分区（快捷键 /）" autocomplete="off" />
+      <button id="searchClearBtn" class="clear-input-btn" type="button" title="清空搜索文本" aria-label="清空搜索文本">✕</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="refreshBtn" class="btn btn-primary" type="button">检查更新</button>
+      <button id="openAllUnreadBtn" class="btn btn-ghost" type="button" title="在新标签页中同时打开当前列表里的所有未读视频">打开全部未读</button>
+      <button id="markAllReadBtn" class="btn btn-ghost" type="button" title="将当前视图或全部未读标为已读">全部已读</button>
+      <button id="viewModeBtn" class="btn btn-ghost" type="button" title="切换卡片/紧凑列表视图">列表视图</button>
+      <button id="manageBtn" class="btn btn-ghost" type="button">频道管理</button>
+      <button id="settingsBtn" class="btn btn-ghost" type="button">设置</button>
+      <button id="themeBtn" class="btn btn-ghost" type="button" title="切换浅色/深色主题">浅色</button>
+      <button id="logoutBtn" class="btn btn-ghost hidden" type="button">退出</button>
+    </div>
+  </header>
+
+  <div id="refreshBar" class="refresh-bar hidden">
+    <div class="refresh-bar-info">
+      <span id="refreshStatusText">准备中...</span>
+      <span id="refreshProgressNum">0/0</span>
+    </div>
+    <div class="progress-track">
+      <div id="refreshProgressFill" class="progress-fill" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <nav class="nav-views" id="navViews">
+        <button class="nav-item active" data-tab="unread">
+          <span>未读更新</span>
+          <span class="badge" id="badgeUnread">0</span>
+        </button>
+        <button class="nav-item" data-tab="24h">
+          <span>24 小时内</span>
+          <span class="badge" id="badge24h">0</span>
+        </button>
+        <button class="nav-item" data-tab="72h">
+          <span>72 小时内</span>
+          <span class="badge" id="badge72h">0</span>
+        </button>
+        <button class="nav-item" data-tab="starred">
+          <span>稍后再看</span>
+          <span class="badge" id="badgeStarred">0</span>
+        </button>
+        <button class="nav-item" data-tab="all">
+          <span>全部缓存</span>
+          <span class="badge" id="badgeAll">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="section-title">分组筛选</div>
+        <div id="categoryChips" class="category-chips"></div>
+      </div>
+
+      <div class="sidebar-section channels-section">
+        <button id="channelsToggleBtn" class="section-title-row section-toggle" type="button" aria-expanded="false">
+          <span>订阅频道</span>
+          <span><span id="channelCountLabel" class="muted">0</span><span class="mobile-chevron"> ▾</span></span>
+        </button>
+        <div id="channelsPanel" class="channels-panel">
+          <input id="channelFilterInput" class="channel-filter" type="search" placeholder="筛选 UP 主..." />
+          <div id="channelList" class="channel-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div id="channelBanner" class="channel-banner hidden"></div>
+
+      <div class="toolbar">
+        <div id="feedTitle" class="feed-title">未读更新</div>
+        <div id="feedMeta" class="feed-meta"></div>
+      </div>
+
+      <div id="videoContainer" class="video-grid"></div>
+
+      <div id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">✓</div>
+        <div id="emptyTitle" class="empty-title">暂无未读视频</div>
+        <div id="emptyDesc" class="empty-desc">点击右上角「检查更新」拉取 96 个频道的最新投稿</div>
+      </div>
+
+      <div id="loadMoreWrap" class="load-more-wrap hidden">
+        <button id="loadMoreBtn" class="btn btn-ghost" type="button">加载更多</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- 频道管理与导入弹窗 -->
+  <div id="manageModal" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>频道管理与导入</h2>
+        <button class="modal-close" data-close="manageModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="import-box">
+          <div class="import-row">
+            <textarea id="importText" rows="3" placeholder="粘贴 B 站频道链接（如 https://space.bilibili.com/123456）或 UID，每行一个；也可直接上传 Firefox 导出的书签 HTML 文件"></textarea>
+          </div>
+          <div class="import-actions">
+            <input id="importCategory" type="text" value="默认" placeholder="导入分组名称" />
+            <button id="doImportBtn" class="btn btn-primary" type="button">批量添加并检查</button>
+            <label class="btn btn-ghost file-btn">
+              上传书签/TXT
+              <input id="bookmarkFileInput" type="file" accept=".html,.htm,.txt" hidden />
+            </label>
+            <button id="syncListFileBtn" class="btn btn-ghost" type="button">重读 list.txt</button>
+            <a class="btn btn-ghost" href="/api/channels/export?format=txt">导出 TXT</a>
+            <a class="btn btn-ghost" href="/api/channels/export?format=opml">导出 OPML</a>
+          </div>
+        </div>
+
+        <div class="manage-filter-row">
+          <input id="manageSearchInput" type="search" placeholder="在频道列表中搜索 UP 主或 UID..." />
+          <label class="checkbox-label">
+            <input id="onlyErrorCheck" type="checkbox" /> 仅看抓取异常频道
+          </label>
+        </div>
+
+        <div id="manageTableWrap" class="manage-table-wrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>看板设置</h2>
+        <button class="modal-close" data-close="settingsModal" type="button">✕</button>
+      </div>
+      <div class="modal-body settings-body">
+        <label class="setting-item">
+          <div>
+            <div class="setting-title">点击视频打开时自动标记为已读</div>
+            <div class="setting-desc">打开 B 站视频页后自动从未读收件箱移除</div>
+          </div>
+          <input id="settingAutoMarkRead" type="checkbox" />
+        </label>
+
+        <label class="setting-item">
+          <div>
+            <div class="setting-title">后台定时自动检查更新</div>
+            <div class="setting-desc">服务端保持运行时按固定周期巡检频道</div>
+          </div>
+          <select id="settingAutoRefresh">
+            <option value="0">关闭（手动点击检查）</option>
+            <option value="30">每 30 分钟</option>
+            <option value="60">每 1 小时</option>
+            <option value="120">每 2 小时</option>
+            <option value="240">每 4 小时</option>
+          </select>
+        </label>
+
+        <div class="setting-item setting-group">
+          <label class="setting-row-top">
+            <div>
+              <div class="setting-title">仅在指定时段自动更新</div>
+              <div class="setting-desc">避开后半夜休眠，到达开始时间后再恢复自动巡检</div>
+            </div>
+            <input id="settingAutoWindowEnabled" type="checkbox" />
+          </label>
+          <div id="settingAutoWindowRange" class="setting-range-row">
+            <span class="muted">允许时段：</span>
+            <select id="settingAutoStart"></select>
+            <span class="muted">至</span>
+            <select id="settingAutoEnd"></select>
+          </div>
+        </div>
+
+        <label class="setting-item">
+          <div>
+            <div class="setting-title">新导入频道保留未读时间范围</div>
+            <div class="setting-desc">首次拉取频道时，早于此时间段的旧视频默认归为已读</div>
+          </div>
+          <select id="settingInitialHours">
+            <option value="24">24 小时内</option>
+            <option value="48">48 小时内</option>
+            <option value="72">72 小时内（推荐）</option>
+            <option value="168">7 天内</option>
+          </select>
+        </label>
+
+        <div class="setting-item setting-group">
+          <label class="setting-row-top">
+            <div>
+              <div class="setting-title">钉钉群机器人推送（安卓手机推荐）</div>
+              <div class="setting-desc">自动更新推送频道与标题（可选加签或关键词「B站」）</div>
+            </div>
+            <input id="settingDingtalkEnabled" type="checkbox" />
+          </label>
+          <div id="settingDingtalkFields" class="setting-stack">
+            <input id="settingDingtalkWebhook" type="url" placeholder="Webhook 地址：https://oapi.dingtalk.com/robot/send?access_token=..." />
+            <div class="setting-inline-row">
+              <input id="settingDingtalkSecret" type="password" placeholder="加签密钥 SEC...（选填，使用关键词模式可留空）" />
+              <button id="testDingtalkBtn" class="btn btn-ghost btn-sm" type="button">发送测试</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-item setting-group">
+          <label class="setting-row-top">
+            <div>
+              <div class="setting-title">浏览器桌面弹窗提醒（电脑端）</div>
+              <div class="setting-desc">保持本页面打开（可固定标签页），自动更新发现新视频时右下角弹出通知</div>
+            </div>
+            <input id="settingBrowserNotify" type="checkbox" />
+          </label>
+          <div class="setting-inline-row">
+            <span id="browserNotifyPermText" class="muted" style="font-size:12px"></span>
+            <button id="testBrowserNotifyBtn" class="btn btn-ghost btn-sm" type="button">授权并测试弹窗</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <span id="appVersionText" class="muted" style="font-size:12px"></span>
+          <button id="saveSettingsBtn" class="btn btn-primary" type="button">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="loginOverlay" class="login-overlay hidden">
+    <form id="loginForm" class="login-card">
+      <div class="login-brand">
+        <span class="logo-dot">▶</span>
+        <span>BiliViewer</span>
+      </div>
+      <div class="login-subtitle">输入访问密码，当前设备将记住登录状态 30 天</div>
+      <input id="loginPasswordInput" type="password" placeholder="请输入访问密码" autocomplete="current-password" required />
+      <div id="loginError" class="login-error hidden"></div>
+      <button id="loginSubmitBtn" class="btn btn-primary login-btn" type="submit">登录进入看板</button>
+    </form>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

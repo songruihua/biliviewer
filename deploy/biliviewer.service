@@ -1,0 +1,17 @@
+[Unit]
+Description=BiliViewer - Bilibili Channel Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/biliviewer
+Environment="PYTHONUNBUFFERED=1"
+# 请将下方密码修改为你自己的强密码；留空则会关闭登录鉴权
+Environment="BILIVIEWER_PASSWORD=CHANGE_ME_STRONG_PASSWORD"
+ExecStart=/opt/biliviewer/.venv/bin/python app.py --host 127.0.0.1 --port 8765 --no-browser
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
