@@ -1,3 +1,5 @@
+<img width="1750" height="916" alt="biliviewer" src="https://github.com/user-attachments/assets/35e5b9b5-ef43-4ba2-a69a-54a1697352db" />
+
 # BiliViewer v1.0.0 · B站频道更新聚合看板
 
 轻量级自托管 B 站 UP 主投稿更新看板，支持桌面与移动端浏览、夜间休眠定时巡检、钉钉机器人与浏览器桌面弹窗提醒。
